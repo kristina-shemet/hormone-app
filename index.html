@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#1a1023" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Cycle" />
+<link rel="manifest" href='data:application/manifest+json;charset=utf-8,{"name":"Cycle","short_name":"Cycle","start_url":".","display":"standalone","background_color":"%231a1023","theme_color":"%231a1023","icons":[{"src":"data:image/svg%2Bxml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2245%22 fill=%22%23d65a8f%22/></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
+<title>Cycle, Hormone-aware daily guidance</title>
+<style>
+  :root {
+    --bg: #14101a;
+    --bg-card: #1f1828;
+    --bg-card-2: #281e36;
+    --text: #f3eef8;
+    --text-dim: #a89cb8;
+    --text-dimmer: #6b5f7a;
+    --border: #2e2438;
+    --accent: #d65a8f;
+
+    /* Phase colors */
+    --menstrual: #c4516e;
+    --menstrual-bg: #2a1218;
+    --follicular: #5fb88e;
+    --follicular-bg: #102420;
+    --ovulatory: #e8a652;
+    --ovulatory-bg: #2a1f10;
+    --luteal: #9b7bc7;
+    --luteal-bg: #1f1830;
+
+    --radius: 18px;
+    --radius-sm: 12px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top) 16px calc(80px + env(safe-area-inset-bottom)) 16px;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .app-header {
+    padding: 16px 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .app-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin: 0;
+  }
+  .app-subtitle {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 2px 0 0;
+  }
+  .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 18px;
+  }
+
+  /* Tabs */
+  .tabs {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-width: 560px;
+    margin: 0 auto;
+    background: rgba(20, 16, 26, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    z-index: 50;
+  }
+  .tab {
+    background: transparent;
+    border: 0;
+    color: var(--text-dim);
+    font-size: 11px;
+    padding: 8px 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    border-radius: 12px;
+    transition: color .2s, background .2s;
+    font-weight: 500;
+  }
+  .tab .ico { font-size: 22px; line-height: 1; }
+  .tab.active { color: var(--accent); }
+
+  /* Phase hero card */
+  .phase-card {
+    border-radius: var(--radius);
+    padding: 22px 20px 20px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .phase-card.menstrual { background: linear-gradient(160deg, var(--menstrual-bg), #1a0d11); }
+  .phase-card.follicular { background: linear-gradient(160deg, var(--follicular-bg), #0a1814); }
+  .phase-card.ovulatory { background: linear-gradient(160deg, var(--ovulatory-bg), #1a1308); }
+  .phase-card.luteal { background: linear-gradient(160deg, var(--luteal-bg), #15102a); }
+
+  .phase-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  .phase-card.menstrual .phase-label { color: var(--menstrual); }
+  .phase-card.follicular .phase-label { color: var(--follicular); }
+  .phase-card.ovulatory .phase-label { color: var(--ovulatory); }
+  .phase-card.luteal .phase-label { color: var(--luteal); }
+
+  .phase-title {
+    font-size: 32px;
+    font-weight: 700;
+    margin: 8px 0 6px;
+    letter-spacing: -0.8px;
+  }
+  .phase-meta {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin: 0;
+  }
+  .phase-summary {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    color: var(--text);
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+
+  /* Cycle ring */
+  .cycle-ring {
+    display: flex;
+    justify-content: center;
+    margin: 8px 0 18px;
+  }
+  .cycle-ring svg { width: 180px; height: 180px; }
+  .cycle-ring .day-num {
+    font-size: 38px;
+    font-weight: 700;
+    fill: var(--text);
+  }
+  .cycle-ring .day-label {
+    font-size: 11px;
+    fill: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  /* Section cards */
+  .section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 18px;
+    margin-bottom: 14px;
+  }
+  .section h2 {
+    font-size: 15px;
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  .section h2 .ico { font-size: 20px; }
+  .section h3 {
+    font-size: 13px;
+    margin: 16px 0 6px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-weight: 600;
+  }
+  .section h3:first-child { margin-top: 0; }
+  .section p { margin: 0 0 8px; color: var(--text); font-size: 14.5px; }
+  .section ul { margin: 6px 0 0; padding-left: 18px; }
+  .section li { margin-bottom: 4px; font-size: 14.5px; line-height: 1.5; }
+
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .pill {
+    background: var(--bg-card-2);
+    color: var(--text);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+  }
+  .pill.good { border-color: rgba(95, 184, 142, 0.4); color: #8fd9b3; }
+  .pill.bad { border-color: rgba(196, 81, 110, 0.4); color: #e89aae; }
+
+  .intensity-bar {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .intensity-bar .seg {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--bg-card-2);
+  }
+  .intensity-bar .seg.on { background: var(--accent); }
+
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .metric {
+    background: var(--bg-card-2);
+    padding: 12px;
+    border-radius: var(--radius-sm);
+  }
+  .metric .lbl {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+  }
+  .metric .val {
+    font-size: 15px;
+    margin-top: 4px;
+    font-weight: 600;
+  }
+
+  /* Forms */
+  .form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .form-row label {
+    font-size: 13px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  input[type="date"], input[type="number"], select {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 16px;
+    font-family: inherit;
+    width: 100%;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.7);
+  }
+  .btn {
+    background: var(--accent);
+    color: white;
+    border: 0;
+    padding: 14px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    font-family: inherit;
+  }
+  .btn.secondary {
+    background: var(--bg-card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn.danger {
+    background: transparent;
+    color: #e89aae;
+    border: 1px solid rgba(196, 81, 110, 0.3);
+  }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row .btn { flex: 1; }
+
+  /* History */
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-item:last-child { border-bottom: 0; }
+  .history-item .dates { font-size: 14.5px; }
+  .history-item .meta { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .history-item button {
+    background: transparent;
+    border: 0;
+    color: var(--text-dim);
+    font-size: 18px;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+
+  /* Disclaimer */
+  .disclaimer {
+    font-size: 12px;
+    color: var(--text-dimmer);
+    text-align: center;
+    padding: 20px 16px;
+    line-height: 1.5;
+  }
+  .disclaimer a { color: var(--text-dim); }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 22px;
+    max-width: 440px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .modal h2 { margin: 0 0 12px; font-size: 20px; }
+  .modal p { font-size: 14.5px; color: var(--text); margin-bottom: 12px; line-height: 1.55; }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+  }
+  .empty-state .ico { font-size: 48px; opacity: 0.5; margin-bottom: 12px; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  details {
+    background: var(--bg-card-2);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-top: 8px;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text);
+    list-style: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after {
+    content: "+";
+    float: right;
+    color: var(--text-dim);
+    font-size: 18px;
+    line-height: 1;
+  }
+  details[open] summary::after { content: "−"; }
+  details > *:not(summary) { margin-top: 10px; }
+
+  .source-list { font-size: 12.5px; color: var(--text-dim); line-height: 1.7; }
+  .source-list a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 360px) {
+    .phase-title { font-size: 26px; }
+    .cycle-ring svg { width: 150px; height: 150px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ HEADER ============ -->
+<header class="app-header">
+  <div>
+    <h1 class="app-title">Cycle</h1>
+    <p class="app-subtitle" id="today-date"></p>
+  </div>
+  <button class="icon-btn" id="info-btn" title="About">i</button>
+</header>
+
+<!-- ============ TODAY PAGE ============ -->
+<main id="page-today" class="page active">
+
+  <div id="empty-today" class="empty-state" style="display:none;">
+    <div class="ico">○</div>
+    <p>Log your last period to see your cycle phase and daily guidance.</p>
+    <button class="btn" style="max-width:240px; margin-top:14px;" onclick="showPage('log')">Log a period</button>
+  </div>
+
+  <div id="today-content">
+    <div class="phase-card" id="phase-card">
+      <div class="phase-label" id="phase-label">FOLLICULAR</div>
+      <div class="phase-title" id="phase-title">Follicular phase</div>
+      <p class="phase-meta" id="phase-meta">Day 8 of 28 · 6 days until ovulation</p>
+      <p class="phase-summary" id="phase-summary"></p>
+    </div>
+
+    <div class="cycle-ring">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="85" fill="none" stroke="#2e2438" stroke-width="10" />
+        <circle id="ring-progress" cx="100" cy="100" r="85" fill="none" stroke="var(--accent)" stroke-width="10"
+          stroke-linecap="round" stroke-dasharray="534" stroke-dashoffset="534"
+          transform="rotate(-90 100 100)" style="transition: stroke-dashoffset 0.6s, stroke 0.4s;" />
+        <text x="100" y="100" text-anchor="middle" class="day-num" id="ring-day">·</text>
+        <text x="100" y="125" text-anchor="middle" class="day-label" id="ring-label">DAY OF CYCLE</text>
+      </svg>
+    </div>
+
+    <!-- Energy & overview -->
+    <div class="section">
+      <h2><span class="ico">⚡</span> Energy & Mood</h2>
+      <div id="energy-section"></div>
+    </div>
+
+    <!-- Exercise -->
+    <div class="section">
+      <h2><span class="ico">🏋</span> Movement & Training</h2>
+      <div id="exercise-section"></div>
+    </div>
+
+    <!-- Nutrition -->
+    <div class="section">
+      <h2><span class="ico">🥗</span> Nutrition & Supplements</h2>
+      <div id="nutrition-section"></div>
+    </div>
+
+    <!-- Sleep & Rest -->
+    <div class="section">
+      <h2><span class="ico">🌙</span> Sleep & Recovery</h2>
+      <div id="sleep-section"></div>
+    </div>
+
+    <!-- Social & Libido -->
+    <div class="section">
+      <h2><span class="ico">💗</span> Social, Sex & Self</h2>
+      <div id="social-section"></div>
+    </div>
+
+    <!-- Phase deep-dive -->
+    <div class="section">
+      <h2><span class="ico">🧬</span> What's happening in your body</h2>
+      <div id="biology-section"></div>
+    </div>
+
+    <!-- Upcoming -->
+    <div class="section">
+      <h2><span class="ico">📅</span> Looking ahead</h2>
+      <div id="upcoming-section"></div>
+    </div>
+  </div>
+
+  <p class="disclaimer">
+    Educational, not medical advice. Cycle calculations are estimates based on your logged data.
+    See a doctor for symptoms that concern you. <a href="#" onclick="openModal('sources-modal');return false;">Sources</a>
+  </p>
+</main>
+
+<!-- ============ LOG PAGE ============ -->
+<main id="page-log" class="page">
+  <div class="section">
+    <h2><span class="ico">＋</span> Log a period</h2>
+    <p style="color:var(--text-dim); font-size:13.5px; margin-bottom:14px;">
+      Add the start day (and end day if you know it). Tracking 3+ cycles gives the best estimates.
+    </p>
+    <div class="form-row">
+      <label for="start-date">Period started</label>
+      <input type="date" id="start-date" />
+    </div>
+    <div class="form-row">
+      <label for="end-date">Period ended (optional)</label>
+      <input type="date" id="end-date" />
+    </div>
+    <button class="btn" onclick="addPeriod()">Save period</button>
+  </div>
+</main>
+
+<!-- ============ HISTORY PAGE ============ -->
+<main id="page-history" class="page">
+  <div class="section">
+    <h2><span class="ico">📊</span> Your cycles</h2>
+    <div id="cycle-stats" class="metric-grid"></div>
+  </div>
+  <div class="section">
+    <h2><span class="ico">📖</span> History</h2>
+    <div id="history-list"></div>
+  </div>
+</main>
+
+<!-- ============ SETTINGS PAGE ============ -->
+<main id="page-settings" class="page">
+  <div class="section">
+    <h2><span class="ico">⚙</span> Settings</h2>
+    <div class="form-row">
+      <label for="custom-cycle">Override average cycle length (days)</label>
+      <input type="number" id="custom-cycle" min="20" max="45" placeholder="Auto from history" />
+    </div>
+    <div class="form-row">
+      <label for="custom-period">Override average period length (days)</label>
+      <input type="number" id="custom-period" min="2" max="10" placeholder="Auto from history" />
+    </div>
+    <button class="btn" onclick="saveSettings()">Save settings</button>
+  </div>
+
+  <div class="section">
+    <h2><span class="ico">💾</span> Your data</h2>
+    <p style="color:var(--text-dim); font-size:13.5px; margin-bottom:10px;">
+      All your period data lives only in this browser, on this device. Back up regularly.
+    </p>
+    <div class="btn-row" style="margin-bottom:10px;">
+      <button class="btn secondary" onclick="exportData()">Export</button>
+      <button class="btn secondary" onclick="document.getElementById('import-file').click()">Import</button>
+    </div>
+    <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importData(event)" />
+    <button class="btn danger" onclick="resetAll()">Erase all data</button>
+
+    <details style="margin-top:14px;">
+      <summary>Where is my data stored?</summary>
+      <p style="font-size:13.5px;">
+        Your period dates and settings are saved in your browser's <strong>localStorage</strong>, a small private storage area inside your phone's browser. It is tied to this exact URL on this exact device and browser.
+      </p>
+      <p style="font-size:13.5px;">
+        Nothing is uploaded anywhere. There is no account, no server, no database. The website's files are served from Vercel (a file-hosting company), but the data you enter never leaves your phone. No one, including the person who built this app, can see it.
+      </p>
+    </details>
+
+    <details>
+      <summary>What does Export do?</summary>
+      <p style="font-size:13.5px;">
+        Export saves a small <code>.json</code> file to your phone with all your periods and settings. You choose where it goes (Files, iCloud Drive, email it to yourself, AirDrop to your laptop, etc.).
+      </p>
+      <p style="font-size:13.5px;">
+        Think of it like a backup. If your data disappears for any reason (see below), you can Import the file back and continue where you left off.
+      </p>
+    </details>
+
+    <details>
+      <summary>What does Import do?</summary>
+      <p style="font-size:13.5px;">
+        Import reads a previously exported <code>.json</code> file and <strong>replaces all current data</strong> with it. It asks for confirmation first.
+      </p>
+      <p style="font-size:13.5px;">
+        Use it to: restore a backup, move from one phone to another, or sync periods you logged on a different device.
+      </p>
+    </details>
+
+    <details>
+      <summary>When can I lose my data?</summary>
+      <p style="font-size:13.5px;">Since the data is browser-only, anything that resets the browser's storage wipes it:</p>
+      <ul style="font-size:13.5px; padding-left:18px; margin:0;">
+        <li>Clearing Safari/Chrome data for this site (Settings, Safari, Clear History &amp; Website Data)</li>
+        <li>Using Private Browsing or Incognito mode (data is erased when you close the tab)</li>
+        <li>Switching browsers, opening this app in Chrome won't show data saved in Safari</li>
+        <li>Switching devices, your laptop and phone each have their own separate copy</li>
+        <li>Opening the app from a different URL than usual (the bookmark and AirDrop file are different "origins")</li>
+        <li>iOS may delete storage for sites you haven't opened in <strong>7 days or more</strong> (Apple's Intelligent Tracking Prevention)</li>
+        <li>Uninstalling the home-screen icon on some iOS versions</li>
+        <li>Pressing "Erase all data" above</li>
+      </ul>
+      <p style="font-size:13.5px; margin-top:10px;">
+        <strong>Habit to keep:</strong> open the app at least once a week, and Export a backup once a month. Email the file to yourself or save it to iCloud.
+      </p>
+    </details>
+
+    <details>
+      <summary>What does Vercel see?</summary>
+      <p style="font-size:13.5px;">
+        Vercel hosts the website file. When you visit the URL, their server sends you the HTML, then the conversation is over. They never see what you type in.
+      </p>
+      <p style="font-size:13.5px;">
+        Like every web server, they log basic visit info (IP address, browser, time, which URL was requested) for their own infrastructure. They cannot see your period data because it is never sent to them.
+      </p>
+    </details>
+  </div>
+
+  <div class="section">
+    <h2><span class="ico">📚</span> Reference: all four phases</h2>
+    <p style="color:var(--text-dim); font-size:13.5px;">Tap to expand.</p>
+    <div id="phase-reference"></div>
+  </div>
+
+  <div class="section">
+    <h2><span class="ico">🔬</span> Sources & further reading</h2>
+    <div class="source-list" id="sources-list"></div>
+  </div>
+</main>
+
+<!-- ============ BOTTOM TABS ============ -->
+<nav class="tabs">
+  <button class="tab active" data-page="today" onclick="showPage('today')">
+    <span class="ico">●</span><span>Today</span>
+  </button>
+  <button class="tab" data-page="log" onclick="showPage('log')">
+    <span class="ico">＋</span><span>Log</span>
+  </button>
+  <button class="tab" data-page="history" onclick="showPage('history')">
+    <span class="ico">📊</span><span>History</span>
+  </button>
+  <button class="tab" data-page="settings" onclick="showPage('settings')">
+    <span class="ico">⚙</span><span>Settings</span>
+  </button>
+</nav>
+
+<!-- ============ MODALS ============ -->
+<div class="modal-bg" id="welcome-modal">
+  <div class="modal">
+    <h2>Welcome to Cycle</h2>
+    <p>This app gives you hormone-aware daily guidance based on the date of your most recent periods. Nothing leaves your phone, everything is stored locally in your browser.</p>
+    <p style="color:var(--text-dim); font-size:13.5px;">
+      The guidance here is educational, drawn from established research on the menstrual cycle (see Sources in Settings). It's not a substitute for medical advice. If something feels off in your body, pain, missed periods, unusual bleeding, see a doctor.
+    </p>
+    <p style="color:var(--text-dim); font-size:13.5px;">Tip: in Safari, tap Share → "Add to Home Screen" to use it like a native app.</p>
+    <button class="btn" onclick="closeModal('welcome-modal'); markWelcomeSeen();">Got it</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="sources-modal">
+  <div class="modal">
+    <h2>Sources & further reading</h2>
+    <div class="source-list" id="sources-modal-content"></div>
+    <button class="btn secondary" style="margin-top:14px;" onclick="closeModal('sources-modal')">Close</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="info-modal">
+  <div class="modal">
+    <h2>About Cycle</h2>
+    <p>A private, offline cycle-tracking app with daily, hormone-aware guidance for training, food, sleep, and self-care.</p>
+    <p style="color:var(--text-dim); font-size:13.5px;">All data stored in your browser only. Export from Settings to back up.</p>
+    <button class="btn secondary" onclick="closeModal('info-modal')">Close</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DATA MODEL
+   ============================================================ */
+const STORAGE_KEY = 'cycle-app-v1';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { periods: [], settings: {}, welcomeSeen: false };
+    return JSON.parse(raw);
+  } catch (e) {
+    return { periods: [], settings: {}, welcomeSeen: false };
+  }
+}
+function saveData(d) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+}
+
+/* ============================================================
+   PHASE CONTENT, based on established research on the menstrual cycle
+   (Mihm et al. 2011; McNulty et al. 2020; Sims & Heather 2018; ACOG)
+   ============================================================ */
+
+const PHASE_INFO = {
+  menstrual: {
+    name: "Menstrual phase",
+    label: "MENSTRUAL",
+    summary: "Estrogen and progesterone are at their lowest. Energy is lower, especially the first two days. Be kind to yourself, this is a reset, not a setback.",
+    biology: `Your uterine lining is shedding because progesterone dropped at the end of the last cycle (no pregnancy). FSH starts rising at the pituitary, telling your ovaries to begin maturing the next batch of follicles. Body temperature is at its baseline (lowest of the cycle). Iron is being lost through bleeding, replace it through food. Prostaglandins (involved in shedding the lining) cause cramps.`,
+    energy: {
+      level: 1,
+      mood: "Introspective, sensitive, often a sense of relief after PMS",
+      focus: "Days 1–2: low. Day 3+: returning"
+    },
+    exercise: {
+      intensity: 1,
+      headline: "Listen to your body. Gentle movement reduces cramping; pushing through pain doesn't earn you points.",
+      do: ["Walking", "Restorative or yin yoga", "Light stretching", "Mobility work", "Easy swimming (if you're comfortable)"],
+      avoid: ["Heavy lifting if you have cramps", "High-intensity intervals on days 1–2", "Inversions in yoga (personal comfort)"],
+      notes: "From day 3 onward, many feel ready for light strength training again. There is no evidence that gentle exercise harms you during menstruation, and it can ease cramps via endorphins."
+    },
+    nutrition: {
+      eat: ["Iron-rich: red meat, liver, lentils, spinach, pumpkin seeds", "Vitamin C with iron (citrus, peppers) to boost absorption", "Warm cooked foods: soups, stews, bone broth", "Magnesium: dark chocolate (70%+), almonds, avocado", "Anti-inflammatory: oily fish, turmeric, ginger, berries"],
+      reduce: ["Excess caffeine (worsens cramps for some)", "Alcohol", "Very salty foods (bloating)", "Refined sugar (energy crashes)"],
+      supplements: ["Iron, only if blood tests show low ferritin", "Magnesium glycinate 200–400 mg evening (cramps, sleep)", "Omega-3 EPA/DHA (anti-inflammatory)", "Vitamin B complex"]
+    },
+    sleep: {
+      need: "8–9 hours",
+      tips: ["Body temp is at its lowest, easier to fall asleep", "Heating pad on lower back/abdomen", "Warm bath before bed", "Track cramps; if severe/disabling, talk to a doctor (could be endometriosis, fibroids)"]
+    },
+    social: {
+      libido: "Often lower, though some experience a rise from lower inhibition. No 'should' here.",
+      socially: "You're allowed to cancel things. Prefer cozy, low-key, smaller groups.",
+      bestFor: ["Reflection and journaling", "Reviewing the last cycle", "Saying no", "Slow mornings"]
+    }
+  },
+
+  follicular: {
+    name: "Follicular phase",
+    label: "FOLLICULAR",
+    summary: "Estrogen and testosterone are climbing. Energy, focus, and motivation rise daily. This is your build phase, for muscle, projects, and confidence.",
+    biology: `FSH is stimulating follicles in your ovaries; one will become dominant. Rising estrogen builds bone, improves insulin sensitivity, supports serotonin (mood) and dopamine (drive). Estrogen is also anabolic, protein synthesis and muscle building are easier now. Your pain tolerance rises, sleep quality is good, and recovery is faster.`,
+    energy: {
+      level: 4,
+      mood: "Optimistic, motivated, social, creative",
+      focus: "High and rising, great for learning and complex thinking"
+    },
+    exercise: {
+      intensity: 4,
+      headline: "The build phase. Push hard, try new things, chase PRs. Your body recovers faster and adapts to new stimuli.",
+      do: ["Heavy strength training (compound lifts)", "HIIT / sprints", "New workout styles or skills", "Power and plyometrics", "Group classes, the social energy is a bonus"],
+      avoid: ["Going completely sedentary, wastes the window"],
+      notes: "Recovery between sessions is faster than in your luteal phase. Several studies (e.g., Sung et al. 2014) show greater strength gains when training is concentrated in the follicular phase."
+    },
+    nutrition: {
+      eat: ["Light fresh foods: salads, sprouted grains, raw veg", "Lean protein to support muscle building (chicken, eggs, tofu, fish)", "Fermented foods (kimchi, sauerkraut, kefir), support estrogen metabolism via gut", "Cruciferous veg (broccoli, cabbage, arugula), help liver process estrogen", "Complex carbs to fuel hard training"],
+      reduce: ["Heavy fried/greasy foods (you have less appetite for them anyway)"],
+      supplements: ["Probiotic (gut–hormone axis)", "Vitamin D3 + K2", "B-complex", "Creatine 3–5 g/day if lifting"]
+    },
+    sleep: {
+      need: "7–8 hours, often feels like enough",
+      tips: ["Sleep quality is at its best, capitalize for harder training", "Body temp still low, easy to fall asleep", "Use the morning energy, try earlier wake times"]
+    },
+    social: {
+      libido: "Climbing as estrogen rises; will peak around ovulation",
+      socially: "Most outgoing window of your cycle. Networking, dating, parties, say yes.",
+      bestFor: ["Starting new projects", "Public speaking", "Negotiations and important meetings", "Learning new skills", "Dating, social events", "Brave conversations"]
+    }
+  },
+
+  ovulatory: {
+    name: "Ovulatory phase",
+    label: "OVULATORY",
+    summary: "Estrogen peaks, testosterone peaks, an LH surge releases the egg. You're at your physical and social peak, strongest, most confident, most magnetic.",
+    biology: `A surge in luteinizing hormone (LH) triggers ovulation: the dominant follicle releases an egg. Estrogen drops sharply right after the peak. Testosterone is also at its highest, boosting confidence, libido and competitive drive. Your basal body temperature will rise by 0.3–0.5°C right after ovulation. Some women feel a brief one-sided pain (mittelschmerz) and notice clear, stretchy cervical mucus.`,
+    energy: {
+      level: 5,
+      mood: "Confident, charismatic, communicative",
+      focus: "Verbal fluency at its peak, meetings, pitches, presentations"
+    },
+    exercise: {
+      intensity: 5,
+      headline: "Peak strength and power. Schedule PR attempts and races here if you can. Warm up well, ligament laxity is higher.",
+      do: ["1-rep max attempts and heavy lifts", "Sprint sessions, races, competitions", "HIIT and CrossFit-style workouts", "Group fitness, dance, team sports"],
+      avoid: ["Skipping warm-ups, estrogen relaxes ligaments and ACL injury risk is statistically higher in this window (Wojtys et al. 1998; Herzberg et al. 2017)", "Jumping straight to max load, build up"],
+      notes: "If a workout ever feels easier than expected, it probably is. Use it."
+    },
+    nutrition: {
+      eat: ["Lots of fiber, helps clear the estrogen peak through your gut", "Cruciferous veg (broccoli, kale, cauliflower, Brussels sprouts)", "Berries, citrus, antioxidant-rich fruits", "Anti-inflammatory fats: olive oil, avocado, salmon, walnuts", "Eggs and quality protein"],
+      reduce: ["Excess alcohol (slows estrogen clearance via liver)"],
+      supplements: ["Magnesium glycinate", "Zinc (supports progesterone production for luteal)", "B6"]
+    },
+    sleep: {
+      need: "7–8 hours",
+      tips: ["Body temp begins to rise post-ovulation, bedroom slightly cooler may help", "If sleep gets lighter, this is normal, usually 1–3 days only"]
+    },
+    social: {
+      libido: "Peak. Biological design, this is the fertile window.",
+      socially: "Most magnetic version of you. Use it consciously.",
+      bestFor: ["First dates, sex, intimacy", "Important presentations and interviews", "Photographs / video", "Conflict-resolution conversations (you're at your most articulate)", "Closing deals"]
+    }
+  },
+
+  luteal: {
+    name: "Luteal phase",
+    label: "LUTEAL",
+    summary: "Progesterone rises, peaks around day 21 (relative to a 28-day cycle), then drops if you're not pregnant. Early luteal still feels strong; late luteal is the PMS window, be gentler.",
+    biology: `The follicle that released the egg becomes the corpus luteum and pumps out progesterone. Progesterone raises body temperature 0.3–0.5°C, slows digestion, increases appetite, and shifts your fuel use toward fat at lower intensities, but you need MORE carbs for high-intensity work. Late luteal: progesterone and estrogen both drop, serotonin falls, and that's the PMS window. If no fertilization, the lining starts to break down and you bleed.`,
+    energy: {
+      level: 3,
+      mood: "Early luteal: calm and focused. Late luteal: irritable, sensitive, anxious for some (PMS)",
+      focus: "Excellent for detail work, finishing things, deep focus. Lower for novelty and social risk-taking."
+    },
+    exercise: {
+      intensity: 2,
+      headline: "Volume over intensity. Train hard early luteal, then taper as PMS approaches. RPE (perceived effort) goes up at the same workload, that's normal, not weakness.",
+      do: ["Early luteal (days 17–21): moderate strength, steady-state cardio", "Mid luteal (22–25): Pilates, barre, hot yoga, swimming, hiking", "Late luteal (26–start): walking, yin yoga, stretching, mobility, light Pilates", "Stretching sessions feel especially good, flexibility may feel better and slow movement is calming for the nervous system"],
+      avoid: ["Forcing PRs in late luteal, your body needs more fuel for less output", "All-out HIIT on the days before your period if you feel depleted", "Training fasted in late luteal, blood sugar dips hit harder"],
+      notes: "Body temperature is higher, so heat dissipation is harder, train in cooler environments or earlier in the day, and hydrate more (electrolytes help). Carbs become more important: don't go low-carb here."
+    },
+    nutrition: {
+      eat: ["Complex carbs: sweet potato, oats, quinoa, brown rice (body uses more)", "Magnesium-rich: dark chocolate, pumpkin seeds, almonds, leafy greens (PMS, sleep, cramps)", "B6-rich: bananas, salmon, chickpeas, potatoes (mood, water retention)", "Calcium-rich: yogurt, sardines, fortified plant milks (studies show calcium reduces PMS symptoms)", "Smaller, more frequent meals to stabilize blood sugar"],
+      reduce: ["Caffeine (worsens anxiety, breast tenderness, sleep)", "Alcohol (worsens mood crash, sleep, bloating)", "Refined sugar (energy crash + mood swing)", "Excess salt (bloating)"],
+      supplements: ["Magnesium glycinate 300–400 mg (PMS, sleep, cramps, strongest evidence)", "Vitamin B6 50–100 mg (PMS mood)", "Calcium 1000–1200 mg/day total from food + supplement (Thys-Jacobs studies)", "Omega-3 EPA/DHA", "Vitex / chasteberry, some evidence for PMS, talk to a doctor first"]
+    },
+    sleep: {
+      need: "8–9 hours",
+      tips: ["Body temp is 0.3–0.5°C higher, cool bedroom matters more (~17–18°C / 63–65°F)", "Sleep often gets lighter and more fragmented in late luteal", "No screens an hour before bed in late luteal (melatonin is more easily disrupted)", "Magnesium before bed often helps"]
+    },
+    social: {
+      libido: "Declining through the phase. Crashes in late luteal for most.",
+      socially: "Early luteal: still social. Late luteal: protect your time, fewer plans, deeper ones with close people.",
+      bestFor: ["Finishing projects", "Detail work, editing, admin", "Organizing your space", "Cozy plans with one or two people you trust", "Saying no to new commitments"]
+    }
+  }
+};
+
+/* ============================================================
+   PHASE CALCULATION
+   ============================================================ */
+
+function daysBetween(a, b) {
+  const ms = 1000 * 60 * 60 * 24;
+  const aD = new Date(a + 'T00:00:00');
+  const bD = new Date(b + 'T00:00:00');
+  return Math.round((bD - aD) / ms);
+}
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function calcAverages(periods) {
+  if (!periods || periods.length === 0) return { cycleLen: 28, periodLen: 5 };
+  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
+
+  // cycle length = distance between consecutive starts
+  const cycleLens = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const d = daysBetween(sorted[i-1].start, sorted[i].start);
+    if (d >= 20 && d <= 45) cycleLens.push(d);
+  }
+  const cycleLen = cycleLens.length
+    ? Math.round(cycleLens.reduce((a,b)=>a+b,0) / cycleLens.length)
+    : 28;
+
+  const periodLens = sorted
+    .filter(p => p.end)
+    .map(p => daysBetween(p.start, p.end) + 1)
+    .filter(d => d >= 2 && d <= 10);
+  const periodLen = periodLens.length
+    ? Math.round(periodLens.reduce((a,b)=>a+b,0) / periodLens.length)
+    : 5;
+
+  return { cycleLen, periodLen, cycleLens, periodLens };
+}
+
+/**
+ * Returns phase info for "today" relative to logged periods.
+ * Phase boundaries:
+ *   - Menstrual:   day 1 to periodLen
+ *   - Ovulation:   cycleLen - 14 (luteal phase has stable ~14-day length)
+ *   - Ovulatory window: ovulation day ± 1 (3 days total)
+ *   - Follicular:  periodLen+1 to (ovulation - 2)
+ *   - Luteal:      ovulation + 2 to cycleLen
+ */
+function calcPhase(periods, settings, dateStr) {
+  if (!periods || periods.length === 0) return null;
+  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
+  const last = sorted[sorted.length - 1];
+
+  const avg = calcAverages(periods);
+  const cycleLen = settings.cycleLen || avg.cycleLen;
+  const periodLen = settings.periodLen || avg.periodLen;
+
+  const daysSinceStart = daysBetween(last.start, dateStr); // 0 = start day
+  // If today is BEFORE most recent logged start, fall back to no estimate
+  if (daysSinceStart < 0) return null;
+
+  // If too many days since last period (likely missing data), still estimate by mod
+  const dayInCycle = (daysSinceStart % cycleLen) + 1; // 1-indexed
+  const cyclesElapsed = Math.floor(daysSinceStart / cycleLen);
+
+  const ovulationDay = cycleLen - 14; // 1-indexed
+  let phase;
+  if (dayInCycle <= periodLen) phase = 'menstrual';
+  else if (dayInCycle >= ovulationDay - 1 && dayInCycle <= ovulationDay + 1) phase = 'ovulatory';
+  else if (dayInCycle < ovulationDay - 1) phase = 'follicular';
+  else phase = 'luteal';
+
+  // Sub-stage for luteal
+  let subStage = null;
+  if (phase === 'luteal') {
+    const luteralProgress = dayInCycle - ovulationDay; // 0..14
+    if (luteralProgress <= 4) subStage = 'early';
+    else if (luteralProgress <= 9) subStage = 'mid';
+    else subStage = 'late';
+  } else if (phase === 'menstrual') {
+    if (dayInCycle <= 2) subStage = 'early';
+    else subStage = 'late';
+  }
+
+  const nextPeriodStart = addDays(last.start, (cyclesElapsed + 1) * cycleLen);
+  const daysToNextPeriod = daysBetween(dateStr, nextPeriodStart);
+  const ovulationDateThisCycle = addDays(last.start, cyclesElapsed * cycleLen + ovulationDay - 1);
+  const daysToOvulation = daysBetween(dateStr, ovulationDateThisCycle);
+
+  return {
+    phase, subStage, dayInCycle, cycleLen, periodLen, ovulationDay,
+    nextPeriodStart, daysToNextPeriod, daysToOvulation, ovulationDateThisCycle,
+    estimateNote: cyclesElapsed > 0 ? "Estimated from last logged period, log this cycle's start for accuracy." : null
+  };
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+
+function renderEnergy(info, phase, subStage) {
+  const energy = info.energy;
+  let segs = '';
+  for (let i = 0; i < 5; i++) segs += `<span class="seg${i < energy.level ? ' on' : ''}"></span>`;
+
+  let subNote = '';
+  if (phase === 'luteal') {
+    if (subStage === 'early') subNote = "Early luteal, you still have meaningful energy. Use it for focused work and moderate training.";
+    else if (subStage === 'mid') subNote = "Mid luteal, energy declining. Volume over intensity in workouts.";
+    else subNote = "Late luteal / PMS window, be gentler with yourself. Less is more this week.";
+  } else if (phase === 'menstrual') {
+    if (subStage === 'early') subNote = "First couple of days, rest is productive. Walking and stretching only if it feels good.";
+    else subNote = "Bleeding lighter now, energy is starting to return.";
+  }
+
+  return `
+    <p><strong>Energy:</strong></p>
+    <div class="intensity-bar">${segs}</div>
+    ${subNote ? `<p style="margin-top:10px; color:var(--text-dim); font-size:13.5px;">${subNote}</p>` : ''}
+    <div class="metric-grid">
+      <div class="metric"><div class="lbl">Mood</div><div class="val">${energy.mood}</div></div>
+      <div class="metric"><div class="lbl">Focus</div><div class="val">${energy.focus}</div></div>
+    </div>
+  `;
+}
+
+function renderExercise(info) {
+  const ex = info.exercise;
+  let segs = '';
+  for (let i = 0; i < 5; i++) segs += `<span class="seg${i < ex.intensity ? ' on' : ''}"></span>`;
+  return `
+    <p><strong>Recommended intensity:</strong></p>
+    <div class="intensity-bar">${segs}</div>
+    <p style="margin-top:12px;">${ex.headline}</p>
+    <h3>Lean into</h3>
+    <div class="pill-row">${ex.do.map(d => `<span class="pill good">${d}</span>`).join('')}</div>
+    <h3>Skip or scale back</h3>
+    <div class="pill-row">${ex.avoid.map(d => `<span class="pill bad">${d}</span>`).join('')}</div>
+    ${ex.notes ? `<h3>Why</h3><p style="font-size:13.5px; color:var(--text-dim);">${ex.notes}</p>` : ''}
+  `;
+}
+
+function renderNutrition(info) {
+  const n = info.nutrition;
+  return `
+    <h3>Add more of</h3>
+    <ul>${n.eat.map(e => `<li>${e}</li>`).join('')}</ul>
+    <h3>Reduce</h3>
+    <ul>${n.reduce.map(e => `<li>${e}</li>`).join('')}</ul>
+    <h3>Supplements to consider</h3>
+    <p style="font-size:12.5px; color:var(--text-dimmer); margin-bottom:6px;">Talk to a doctor before adding anything new, especially if you take medication.</p>
+    <ul>${n.supplements.map(e => `<li>${e}</li>`).join('')}</ul>
+  `;
+}
+
+function renderSleep(info) {
+  return `
+    <p><strong>Aim for:</strong> ${info.sleep.need}</p>
+    <h3>This phase</h3>
+    <ul>${info.sleep.tips.map(t => `<li>${t}</li>`).join('')}</ul>
+  `;
+}
+
+function renderSocial(info) {
+  return `
+    <h3>Libido</h3>
+    <p>${info.social.libido}</p>
+    <h3>Socially</h3>
+    <p>${info.social.socially}</p>
+    <h3>Best for</h3>
+    <div class="pill-row">${info.social.bestFor.map(b => `<span class="pill">${b}</span>`).join('')}</div>
+  `;
+}
+
+function renderBiology(info) {
+  return `<p style="line-height:1.65;">${info.biology}</p>`;
+}
+
+function renderUpcoming(state) {
+  const items = [];
+  if (state.phase !== 'menstrual') {
+    items.push(`<li><strong>Next period:</strong> around ${formatDate(state.nextPeriodStart)} (in ${state.daysToNextPeriod} day${state.daysToNextPeriod === 1 ? '' : 's'})</li>`);
+  }
+  if (state.daysToOvulation > 0 && state.phase !== 'ovulatory') {
+    items.push(`<li><strong>Ovulation window:</strong> around ${formatDate(state.ovulationDateThisCycle)} (in ${state.daysToOvulation} day${state.daysToOvulation === 1 ? '' : 's'})</li>`);
+  }
+  if (state.phase === 'follicular') {
+    items.push(`<li><strong>This week:</strong> peak window for strength training and demanding work, front-load it</li>`);
+  }
+  if (state.phase === 'ovulatory') {
+    items.push(`<li><strong>This week:</strong> high libido + verbal fluency, good time for important conversations and intimacy</li>`);
+  }
+  if (state.phase === 'luteal') {
+    items.push(`<li><strong>Approaching PMS:</strong> stock up on magnesium-rich foods, plan lighter workouts for the last 3–5 days</li>`);
+  }
+  if (state.estimateNote) {
+    items.push(`<li style="color:var(--text-dim);"><em>${state.estimateNote}</em></li>`);
+  }
+  return `<ul>${items.join('')}</ul>`;
+}
+
+function renderToday() {
+  const data = loadData();
+  const dateEl = document.getElementById('today-date');
+  dateEl.textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+  if (data.periods.length === 0) {
+    document.getElementById('empty-today').style.display = 'block';
+    document.getElementById('today-content').style.display = 'none';
+    return;
+  }
+  document.getElementById('empty-today').style.display = 'none';
+  document.getElementById('today-content').style.display = 'block';
+
+  const state = calcPhase(data.periods, data.settings, todayStr());
+  if (!state) {
+    document.getElementById('empty-today').style.display = 'block';
+    document.getElementById('today-content').style.display = 'none';
+    return;
+  }
+
+  const info = PHASE_INFO[state.phase];
+
+  // hero
+  const card = document.getElementById('phase-card');
+  card.className = 'phase-card ' + state.phase;
+  document.getElementById('phase-label').textContent = info.label;
+  document.getElementById('phase-title').textContent = info.name;
+
+  let metaParts = [`Day ${state.dayInCycle} of ${state.cycleLen}`];
+  if (state.phase !== 'ovulatory' && state.daysToOvulation > 0 && state.daysToOvulation < 10) {
+    metaParts.push(`${state.daysToOvulation} day${state.daysToOvulation === 1 ? '' : 's'} to ovulation`);
+  }
+  if (state.phase !== 'menstrual' && state.daysToNextPeriod < 8 && state.daysToNextPeriod > 0) {
+    metaParts.push(`${state.daysToNextPeriod} day${state.daysToNextPeriod === 1 ? '' : 's'} to period`);
+  }
+  document.getElementById('phase-meta').textContent = metaParts.join(' · ');
+  document.getElementById('phase-summary').textContent = info.summary;
+
+  // ring
+  const circumference = 2 * Math.PI * 85;
+  const progress = state.dayInCycle / state.cycleLen;
+  const ringEl = document.getElementById('ring-progress');
+  ringEl.setAttribute('stroke-dasharray', circumference);
+  ringEl.setAttribute('stroke-dashoffset', circumference * (1 - progress));
+  const phaseColors = {
+    menstrual: '#c4516e', follicular: '#5fb88e', ovulatory: '#e8a652', luteal: '#9b7bc7'
+  };
+  ringEl.setAttribute('stroke', phaseColors[state.phase]);
+  document.getElementById('ring-day').textContent = state.dayInCycle;
+  document.getElementById('ring-label').textContent = info.label;
+
+  // sections
+  document.getElementById('energy-section').innerHTML = renderEnergy(info, state.phase, state.subStage);
+  document.getElementById('exercise-section').innerHTML = renderExercise(info);
+  document.getElementById('nutrition-section').innerHTML = renderNutrition(info);
+  document.getElementById('sleep-section').innerHTML = renderSleep(info);
+  document.getElementById('social-section').innerHTML = renderSocial(info);
+  document.getElementById('biology-section').innerHTML = renderBiology(info);
+  document.getElementById('upcoming-section').innerHTML = renderUpcoming(state);
+}
+
+/* ============================================================
+   LOG / HISTORY / SETTINGS
+   ============================================================ */
+
+function addPeriod() {
+  const start = document.getElementById('start-date').value;
+  const end = document.getElementById('end-date').value || null;
+  if (!start) { alert('Pick the start date.'); return; }
+  if (end && end < start) { alert('End date cannot be before start date.'); return; }
+
+  const data = loadData();
+  // prevent duplicate same-start entry
+  if (data.periods.some(p => p.start === start)) {
+    if (!confirm('A period with that start date exists. Replace it?')) return;
+    data.periods = data.periods.filter(p => p.start !== start);
+  }
+  data.periods.push({ start, end });
+  saveData(data);
+
+  document.getElementById('start-date').value = '';
+  document.getElementById('end-date').value = '';
+
+  renderAll();
+  showPage('today');
+}
+
+function deletePeriod(start) {
+  if (!confirm('Delete this period entry?')) return;
+  const data = loadData();
+  data.periods = data.periods.filter(p => p.start !== start);
+  saveData(data);
+  renderAll();
+}
+
+function renderHistory() {
+  const data = loadData();
+  const sorted = [...data.periods].sort((a, b) => b.start.localeCompare(a.start));
+  const listEl = document.getElementById('history-list');
+  if (sorted.length === 0) {
+    listEl.innerHTML = '<p style="color:var(--text-dim); padding:12px 0;">No periods logged yet.</p>';
+  } else {
+    listEl.innerHTML = sorted.map(p => {
+      const len = p.end ? (daysBetween(p.start, p.end) + 1) + ' day' + ((daysBetween(p.start, p.end) + 1) === 1 ? '' : 's') : 'ongoing / end not set';
+      return `
+        <div class="history-item">
+          <div>
+            <div class="dates">${formatDate(p.start)}${p.end ? ' → ' + formatDate(p.end) : ''}</div>
+            <div class="meta">${len}</div>
+          </div>
+          <button onclick="deletePeriod('${p.start}')" title="Delete">×</button>
+        </div>`;
+    }).join('');
+  }
+
+  // stats
+  const avg = calcAverages(data.periods);
+  const statsEl = document.getElementById('cycle-stats');
+  statsEl.innerHTML = `
+    <div class="metric"><div class="lbl">Avg cycle</div><div class="val">${avg.cycleLen} days</div></div>
+    <div class="metric"><div class="lbl">Avg period</div><div class="val">${avg.periodLen} days</div></div>
+    <div class="metric"><div class="lbl">Logged</div><div class="val">${data.periods.length}</div></div>
+    <div class="metric"><div class="lbl">Cycles tracked</div><div class="val">${(avg.cycleLens || []).length}</div></div>
+  `;
+}
+
+function saveSettings() {
+  const data = loadData();
+  const c = parseInt(document.getElementById('custom-cycle').value, 10);
+  const p = parseInt(document.getElementById('custom-period').value, 10);
+  data.settings = {};
+  if (c >= 20 && c <= 45) data.settings.cycleLen = c;
+  if (p >= 2 && p <= 10) data.settings.periodLen = p;
+  saveData(data);
+  alert('Settings saved.');
+  renderAll();
+}
+
+function loadSettingsIntoForm() {
+  const data = loadData();
+  document.getElementById('custom-cycle').value = data.settings.cycleLen || '';
+  document.getElementById('custom-period').value = data.settings.periodLen || '';
+}
+
+function exportData() {
+  const data = loadData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `cycle-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed.periods || !Array.isArray(parsed.periods)) throw new Error('Invalid file');
+      if (!confirm(`Import ${parsed.periods.length} period entr${parsed.periods.length === 1 ? 'y' : 'ies'}? This replaces current data.`)) return;
+      saveData(parsed);
+      renderAll();
+      alert('Imported.');
+    } catch (err) {
+      alert('Could not import: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetAll() {
+  if (!confirm('Delete ALL data on this device? This cannot be undone.')) return;
+  if (!confirm('Really delete everything?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  renderAll();
+  alert('All data erased.');
+}
+
+/* ============================================================
+   PHASE REFERENCE (Settings page)
+   ============================================================ */
+
+function renderPhaseReference() {
+  const order = ['menstrual', 'follicular', 'ovulatory', 'luteal'];
+  const el = document.getElementById('phase-reference');
+  el.innerHTML = order.map(p => {
+    const info = PHASE_INFO[p];
+    return `
+      <details>
+        <summary>${info.name}</summary>
+        <p style="font-size:13.5px;">${info.summary}</p>
+        <h3 style="margin-top:10px;">Biology</h3>
+        <p style="font-size:13px; color:var(--text-dim);">${info.biology}</p>
+        <h3>Training</h3>
+        <p style="font-size:13px;">${info.exercise.headline}</p>
+        <h3>Food highlights</h3>
+        <p style="font-size:13px;">${info.nutrition.eat.slice(0, 3).join(' · ')}</p>
+      </details>
+    `;
+  }).join('');
+}
+
+/* ============================================================
+   SOURCES
+   ============================================================ */
+
+const SOURCES = [
+  ['American College of Obstetricians and Gynecologists (ACOG)', 'https://www.acog.org/womens-health/faqs/your-first-period', 'Menstrual cycle physiology, normal ranges'],
+  ['Mihm M, Gangooly S, Muttukrishna S. The normal menstrual cycle in women. Anim Reprod Sci. 2011.', 'https://pubmed.ncbi.nlm.nih.gov/21353406/', 'Hormonal events through the cycle'],
+  ['McNulty KL et al. Effects of the menstrual cycle on exercise performance. Sports Med. 2020.', 'https://pubmed.ncbi.nlm.nih.gov/32661839/', 'Systematic review on training and cycle phase'],
+  ['Sung E et al. Effects of follicular vs luteal phase-based strength training. Springerplus. 2014.', 'https://pubmed.ncbi.nlm.nih.gov/25110627/', 'Strength gains and cycle timing'],
+  ['Wojtys EM et al. Association between the menstrual cycle and ACL injuries. Am J Sports Med. 1998.', 'https://pubmed.ncbi.nlm.nih.gov/9809558/', 'Injury risk and ovulation'],
+  ['Herzberg SD et al. The effect of menstrual cycle and contraceptives on ACL injuries. Orthop J Sports Med. 2017.', 'https://pubmed.ncbi.nlm.nih.gov/28795075/', 'Ligament laxity around ovulation'],
+  ['Sims ST, Heather AK. Myths and Methodologies: female-specific exercise physiology. Exp Physiol. 2018.', 'https://pubmed.ncbi.nlm.nih.gov/30009554/', 'Women-specific physiology in research'],
+  ['Thys-Jacobs S et al. Calcium carbonate and the premenstrual syndrome. Am J Obstet Gynecol. 1998.', 'https://pubmed.ncbi.nlm.nih.gov/9731851/', 'Calcium for PMS'],
+  ['Wyatt KM et al. Vitamin B-6 in the treatment of PMS. BMJ. 1999.', 'https://pubmed.ncbi.nlm.nih.gov/10334745/', 'B6 for PMS symptoms'],
+  ['Walker AF et al. Magnesium supplementation alleviates PMS symptoms. J Womens Health. 1998.', 'https://pubmed.ncbi.nlm.nih.gov/9861593/', 'Magnesium for PMS'],
+  ['Stachenfeld NS. Sex hormone effects on body fluid regulation. Exerc Sport Sci Rev. 2008.', 'https://pubmed.ncbi.nlm.nih.gov/18580294/', 'Hydration and the cycle'],
+  ['Books for further reading: "ROAR" by Stacy Sims; "In the FLO" by Alisa Vitti (popular framing, read alongside primary sources).', '', '']
+];
+
+function renderSources() {
+  const html = SOURCES.map(s => {
+    if (s[1]) return `• <a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>, ${s[2]}`;
+    return `• ${s[0]}`;
+  }).join('<br><br>');
+  document.getElementById('sources-list').innerHTML = html;
+  document.getElementById('sources-modal-content').innerHTML = html;
+}
+
+/* ============================================================
+   NAV + MODALS
+   ============================================================ */
+
+function showPage(pageName) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + pageName).classList.add('active');
+  const tab = document.querySelector(`.tab[data-page="${pageName}"]`);
+  if (tab) tab.classList.add('active');
+  window.scrollTo(0, 0);
+
+  if (pageName === 'history') renderHistory();
+  if (pageName === 'settings') { loadSettingsIntoForm(); renderPhaseReference(); }
+  if (pageName === 'log') {
+    if (!document.getElementById('start-date').value) {
+      document.getElementById('start-date').value = todayStr();
+    }
+  }
+}
+
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function markWelcomeSeen() {
+  const data = loadData();
+  data.welcomeSeen = true;
+  saveData(data);
+}
+
+document.getElementById('info-btn').addEventListener('click', () => openModal('info-modal'));
+document.querySelectorAll('.modal-bg').forEach(bg => {
+  bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('show'); });
+});
+
+function renderAll() {
+  renderToday();
+  renderHistory();
+  renderSources();
+  renderPhaseReference();
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+
+(function init() {
+  renderAll();
+  const data = loadData();
+  if (!data.welcomeSeen) openModal('welcome-modal');
+})();
+</script>
+
+</body>
+</html>
